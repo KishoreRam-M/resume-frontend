@@ -32,7 +32,7 @@ export default function Ideator({ apiKey }: Props) {
 
     try {
       const text = await extractTextFromPDF(file);
-      const res = await axios.post('http://localhost:8000/api/ideator/generate', {
+      const res = await axios.post('https://resume-backend-orpin.vercel.app/api/ideator/generate', {
         api_key: apiKey,
         resume_text: text,
         job_posting_url: jobUrl

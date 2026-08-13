@@ -92,7 +92,7 @@ export default function MockInterview({ apiKey }: Props) {
     setLoading(true);
 
     try {
-      const res = await axios.post('http://localhost:8000/api/interview/chat', {
+      const res = await axios.post('https://resume-backend-orpin.vercel.app/api/interview/chat', {
         api_key: apiKey,
         resume_text: resumeText,
         job_url: jobUrl,

@@ -24,7 +24,7 @@ export default function MarketAnalyzer({ apiKey }: Props) {
     setError('');
 
     try {
-      const res = await axios.post('http://localhost:8000/api/market/analyze', {
+      const res = await axios.post('https://resume-backend-orpin.vercel.app/api/market/analyze', {
         api_key: apiKey,
         job_title: jobTitle
       });

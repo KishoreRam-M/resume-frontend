@@ -60,7 +60,7 @@ export default function ResumeTailor({ apiKey }: Props) {
     formData.append('resume_file', file);
 
     try {
-      const res = await axios.post('http://localhost:8000/api/resume/tailor', formData, {
+      const res = await axios.post('https://resume-backend-orpin.vercel.app/api/resume/tailor', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
         signal: controller.signal
       });
