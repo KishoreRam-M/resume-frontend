@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
 import { UploadCloud, FileText, FileCheck } from 'lucide-react';
 import { marked } from 'marked';
@@ -26,6 +26,15 @@ export default function ResumeTailor({ apiKey }: Props) {
     cover_letter: string
   } | null>(null);
   const [activeTab, setActiveTab] = useState<'ats' | 'resume' | 'cover' | 'interview'>('ats');
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+    };
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,6 +46,12 @@ export default function ResumeTailor({ apiKey }: Props) {
     setLoading(true);
     setError('');
     
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    
     const formData = new FormData();
     formData.append('api_key', apiKey);
     formData.append('job_posting_url', jobUrl);
@@ -46,7 +61,8 @@ export default function ResumeTailor({ apiKey }: Props) {
 
     try {
       const res = await axios.post('http://localhost:8000/api/resume/tailor', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
+        headers: { 'Content-Type': 'multipart/form-data' },
+        signal: controller.signal
       });
       setResults({
         resume: res.data.tailored_resume,
@@ -58,7 +74,11 @@ export default function ResumeTailor({ apiKey }: Props) {
       });
       setActiveTab('ats');
     } catch (err: any) {
-      setError(err.response?.data?.detail || err.message || 'An error occurred');
+      if (axios.isCancel(err)) {
+        console.log('Request canceled');
+      } else {
+        setError(err.response?.data?.detail || err.message || 'An error occurred');
+      }
     } finally {
       setLoading(false);
     }
@@ -87,11 +107,11 @@ export default function ResumeTailor({ apiKey }: Props) {
         <h2>📄 Tailor Your Resume</h2>
         <form onSubmit={handleSubmit}>
           <div className="input-group">
-            <label>Upload Current Resume (.md)</label>
+            <label>Upload Current Resume (.pdf only)</label>
             <div style={{ position: 'relative' }}>
               <input 
                 type="file" 
-                accept=".md" 
+                accept=".pdf" 
                 onChange={e => setFile(e.target.files?.[0] || null)}
                 style={{ opacity: 0, position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, cursor: 'pointer' }}
               />
@@ -134,12 +154,14 @@ export default function ResumeTailor({ apiKey }: Props) {
         <h2>✨ Generated Output</h2>
         {loading ? (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
+            <div className="skeleton" style={{ width: '80%', height: '20px', marginBottom: '16px' }}></div>
+            <div className="skeleton" style={{ width: '60%', height: '20px', marginBottom: '24px' }}></div>
             <div className="loader" style={{ width: '40px', height: '40px', marginBottom: '16px' }}></div>
             <p>Agents are analyzing and crafting your materials...</p>
             <p style={{ fontSize: '0.8rem' }}>This usually takes 1-3 minutes.</p>
           </div>
         ) : results ? (
-          <div style={{ overflowY: 'auto', flex: 1, paddingRight: '12px' }}>
+          <div className="fade-in" style={{ overflowY: 'auto', flex: 1, paddingRight: '12px' }}>
             <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', borderBottom: '1px solid var(--border)', paddingBottom: '8px' }}>
               <button onClick={() => setActiveTab('ats')} className={activeTab === 'ats' ? 'btn btn-primary' : 'btn btn-secondary'}>ATS Match</button>
               <button onClick={() => setActiveTab('resume')} className={activeTab === 'resume' ? 'btn btn-primary' : 'btn btn-secondary'}>Resume</button>
@@ -172,9 +194,11 @@ export default function ResumeTailor({ apiKey }: Props) {
                 <button onClick={() => downloadPDF(results.resume, 'tailored_resume.pdf')} className="btn btn-secondary" style={{ marginBottom: '16px' }}>
                   <FileText size={18} /> Download Resume (PDF)
                 </button>
-                <div style={{ background: 'rgba(0,0,0,0.2)', padding: '16px', borderRadius: '8px', fontSize: '0.9rem', whiteSpace: 'pre-wrap' }}>
-                  {results.resume}
-                </div>
+                <div
+                  className="markdown-output"
+                  style={{ background: 'rgba(0,0,0,0.2)', padding: '16px', borderRadius: '8px', fontSize: '0.9rem', lineHeight: '1.6' }}
+                  dangerouslySetInnerHTML={{ __html: marked.parse(results.resume, { async: false }) as string }}
+                />
               </div>
             )}
 
@@ -183,9 +207,11 @@ export default function ResumeTailor({ apiKey }: Props) {
                 <button onClick={() => downloadPDF(results.cover_letter, 'cover_letter.pdf')} className="btn btn-secondary" style={{ marginBottom: '16px' }}>
                   <FileText size={18} /> Download Cover Letter (PDF)
                 </button>
-                <div style={{ background: 'rgba(0,0,0,0.2)', padding: '16px', borderRadius: '8px', fontSize: '0.9rem', whiteSpace: 'pre-wrap' }}>
-                  {results.cover_letter}
-                </div>
+                <div
+                  className="markdown-output"
+                  style={{ background: 'rgba(0,0,0,0.2)', padding: '16px', borderRadius: '8px', fontSize: '0.9rem', lineHeight: '1.6' }}
+                  dangerouslySetInnerHTML={{ __html: marked.parse(results.cover_letter, { async: false }) as string }}
+                />
               </div>
             )}
 
@@ -194,9 +220,11 @@ export default function ResumeTailor({ apiKey }: Props) {
                 <button onClick={() => downloadPDF(results.interview, 'interview_prep.pdf')} className="btn btn-secondary" style={{ marginBottom: '16px' }}>
                   <FileCheck size={18} /> Download Interview Prep (PDF)
                 </button>
-                <div style={{ background: 'rgba(0,0,0,0.2)', padding: '16px', borderRadius: '8px', fontSize: '0.9rem', whiteSpace: 'pre-wrap' }}>
-                  {results.interview}
-                </div>
+                <div
+                  className="markdown-output"
+                  style={{ background: 'rgba(0,0,0,0.2)', padding: '16px', borderRadius: '8px', fontSize: '0.9rem', lineHeight: '1.6' }}
+                  dangerouslySetInnerHTML={{ __html: marked.parse(results.interview, { async: false }) as string }}
+                />
               </div>
             )}
           </div>

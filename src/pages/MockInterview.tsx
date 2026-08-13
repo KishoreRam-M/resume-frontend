@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
 import { MessageSquare, Send, UploadCloud, Mic, MicOff } from 'lucide-react';
+import { extractTextFromPDF } from '../utils/pdfReader';
 
 interface Props {
   apiKey: string;
@@ -56,27 +57,28 @@ export default function MockInterview({ apiKey }: Props) {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  const handleSetup = (e: React.FormEvent) => {
+  const handleSetup = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!jobUrl || !file) {
       setError('Please provide both a Job URL and upload your Resume.');
       return;
     }
+    if (!file.name.toLowerCase().endsWith('.pdf')) {
+      setError('Only PDF files are accepted. Please upload a .pdf resume.');
+      return;
+    }
     setError('');
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const text = event.target?.result as string;
+    try {
+      const text = await extractTextFromPDF(file);
       setResumeText(text);
       setSetupDone(true);
       const greeting = "Hello! I'm your technical recruiter. Let's begin the interview when you're ready. (Say hi to start)";
       setMessages([{ role: 'model', content: greeting }]);
       speakText(greeting);
-    };
-    reader.onerror = () => {
-      setError('Failed to read the resume file.');
-    };
-    reader.readAsText(file);
+    } catch {
+      setError('Failed to read the PDF resume. Please ensure it is a valid PDF.');
+    }
   };
 
   const handleSend = async (e: React.FormEvent) => {
@@ -94,7 +96,7 @@ export default function MockInterview({ apiKey }: Props) {
         api_key: apiKey,
         resume_text: resumeText,
         job_url: jobUrl,
-        chat_history: messages.filter(m => m.role !== 'model' || m.content !== "Hello! I'm your technical recruiter. Let's begin the interview when you're ready. (Say hi to start)"), // Send clean history
+        chat_history: messages.slice(1), // Skip the initial greeting (index 0)
         user_message: userMsg
       });
 
@@ -119,11 +121,11 @@ export default function MockInterview({ apiKey }: Props) {
               <input value={jobUrl} onChange={e => setJobUrl(e.target.value)} required />
             </div>
             <div className="input-group">
-              <label>Upload Resume (.md, .txt)</label>
+              <label>Upload Resume (.pdf only)</label>
               <div style={{ position: 'relative' }}>
                 <input 
                   type="file" 
-                  accept=".md,.txt" 
+                  accept=".pdf" 
                   onChange={e => setFile(e.target.files?.[0] || null)}
                   style={{ opacity: 0, position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, cursor: 'pointer' }}
                   required

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import axios from 'axios';
 import { TrendingUp } from 'lucide-react';
+import { marked } from 'marked';
 
 interface Props {
   apiKey: string;
@@ -68,8 +69,11 @@ export default function MarketAnalyzer({ apiKey }: Props) {
             <p>Fetching real-time data...</p>
           </div>
         ) : analysis ? (
-          <div className="markdown-output" style={{ overflowY: 'auto', flex: 1, paddingRight: '12px', whiteSpace: 'pre-wrap' }}>
-            {analysis}
+          <div className="markdown-output" style={{ overflowY: 'auto', flex: 1, paddingRight: '12px' }}>
+            <div
+              style={{ background: 'rgba(0,0,0,0.2)', padding: '24px', borderRadius: '8px', fontSize: '1rem', lineHeight: '1.6' }}
+              dangerouslySetInnerHTML={{ __html: marked.parse(analysis, { async: false }) as string }}
+            />
           </div>
         ) : (
           <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
